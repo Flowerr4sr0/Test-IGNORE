@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Account System</title>
+
+<style>
+body{
+    font-family: Arial;
+    background:#0f172a;
+    color:white;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    height:100vh;
+}
+
+.card{
+    background:#1e293b;
+    padding:30px;
+    border-radius:12px;
+    width:320px;
+    box-shadow:0 0 20px rgba(0,0,0,0.4);
+}
+
+input{
+    width:100%;
+    padding:10px;
+    margin:8px 0;
+    border:none;
+    border-radius:6px;
+}
+
+button{
+    width:100%;
+    padding:10px;
+    margin-top:10px;
+    border:none;
+    border-radius:6px;
+    background:#38bdf8;
+    font-weight:bold;
+    cursor:pointer;
+}
+
+button:hover{
+    background:#0ea5e9;
+}
+
+.hidden{
+    display:none;
+}
+
+.status{
+    margin-top:12px;
+    text-align:center;
+    font-size:14px;
+}
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN PAGE -->
+<div class="card" id="loginPage">
+
+<h2>Login / Signup</h2>
+
+<input id="email" placeholder="Email">
+<input id="password" type="password" placeholder="Password">
+<input id="username" placeholder="Username (signup only)">
+
+<button onclick="signup()">Sign Up</button>
+<button onclick="login()">Login</button>
+
+<div class="status" id="loginStatus"></div>
+
+</div>
+
+
+<!-- PROTECTED DASHBOARD -->
+<div class="card hidden" id="dashboard">
+
+<h2>Dashboard</h2>
+
+<p>Email: <span id="userEmail"></span></p>
+<p>Username: <span id="userUsername"></span></p>
+
+<input id="newUsername" placeholder="Change username">
+<button onclick="updateUsername()">Update Username</button>
+
+<button onclick="logout()">Logout</button>
+
+</div>
+
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script>
+
+const supabaseClient = supabase.createClient(
+"https://ioepfrdhcsjlznkehgdg.supabase.co",
+"sb_publishable_JVnz0f20VOp2CJcGd2cC-g_a7ZLxEAO"
+);
+
+// ---------- PAGE SWITCH ----------
+function showDashboard(){
+    loginPage.classList.add("hidden");
+    dashboard.classList.remove("hidden");
+}
+
+function showLogin(){
+    dashboard.classList.add("hidden");
+    loginPage.classList.remove("hidden");
+}
+
+
+// ---------- SIGNUP ----------
+async function signup(){
+
+    const email = emailInput();
+    const password = passInput();
+    const username = usernameInput();
+
+    const { data, error } = await supabaseClient.auth.signUp({
+        email,
+        password
+    });
+
+    if(error) return status(error.message);
+
+    // Create profile entry
+    if(data.user){
+        await supabaseClient
+        .from("profiles")
+        .insert({
+            id: data.user.id,
+            username: username
+        });
+    }
+
+    status("Signup successful! Check your email.");
+}
+
+
+// ---------- LOGIN ----------
+async function login(){
+
+    const { error } = await supabaseClient.auth.signInWithPassword({
+        email: emailInput(),
+        password: passInput()
+    });
+
+    if(error) return status(error.message);
+
+    loadDashboard();
+}
+
+
+// ---------- LOAD DASHBOARD ----------
+async function loadDashboard(){
+
+    const { data } = await supabaseClient.auth.getUser();
+    if(!data.user) return showLogin();
+
+    showDashboard();
+
+    userEmail.innerText = data.user.email;
+
+    // Load username
+    const { data: profile } = await supabaseClient
+        .from("profiles")
+        .select("username")
+        .eq("id", data.user.id)
+        .single();
+
+    if(profile){
+        userUsername.innerText = profile.username || "None";
+    }
+}
+
+
+// ---------- UPDATE USERNAME ----------
+async function updateUsername(){
+
+    const { data } = await supabaseClient.auth.getUser();
+
+    await supabaseClient
+        .from("profiles")
+        .update({ username: newUsername.value })
+        .eq("id", data.user.id);
+
+    loadDashboard();
+}
+
+
+// ---------- LOGOUT ----------
+async function logout(){
+    await supabaseClient.auth.signOut();
+    showLogin();
+}
+
+
+// ---------- HELPERS ----------
+function emailInput(){
+    return document.getElementById("email").value;
+}
+
+function passInput(){
+    return document.getElementById("password").value;
+}
+
+function usernameInput(){
+    return document.getElementById("username").value;
+}
+
+function status(msg){
+    document.getElementById("loginStatus").innerText = msg;
+}
+
+
+// ---------- AUTO LOGIN CHECK ----------
+loadDashboard();
+
+</script>
+
+</body>
+</html>
